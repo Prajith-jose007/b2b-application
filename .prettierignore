@@ -1,0 +1,10 @@
+node_modules
+.local
+**/.next
+**/.expo
+**/dist
+package-lock.json
+**/migrations
+**/next-env.d.ts
+test-results
+playwright-report

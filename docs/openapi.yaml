@@ -1,0 +1,182 @@
+openapi: 3.0.3
+info:
+  title: Rental Marketplace — Initial Booking Contract
+  version: 0.1.0
+  description: Initial booking slice. The full implemented route inventory is exported to openapi.json and served at /api/docs.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+  - sessionCookie: []
+paths:
+  /quotes:
+    post:
+      operationId: createQuote
+      summary: Calculate a server-authoritative stay quote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteInput'
+      responses:
+        '201':
+          description: Expiring quote
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /booking-holds:
+    post:
+      operationId: createBookingHold
+      summary: Atomically reserve inventory using an unexpired quote
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [quoteId]
+              properties:
+                quoteId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Hold and pending booking created atomically
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, expiresAt, state]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      expiresAt:
+                        type: string
+                        format: date-time
+                      state:
+                        type: string
+                        enum: [PENDING_PAYMENT]
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: roam_session
+      description: Web mutations also require CSRF validation as documented in architecture.md.
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  responses:
+    Problem:
+      description: Structured error; code identifies the domain failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    QuoteInput:
+      type: object
+      additionalProperties: false
+      required: [propertyId, checkIn, checkOut, guests]
+      properties:
+        propertyId:
+          type: string
+          format: uuid
+        checkIn:
+          type: string
+          format: date
+        checkOut:
+          type: string
+          format: date
+        guests:
+          type: integer
+          minimum: 1
+    Quote:
+      type: object
+      required: [id, expiresAt, currency, nights, subtotal, cleaningFee, serviceFee, tax, total, policy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        nights:
+          type: integer
+          minimum: 1
+        subtotal:
+          type: integer
+          format: int64
+          minimum: 0
+        cleaningFee:
+          type: integer
+          format: int64
+          minimum: 0
+        serviceFee:
+          type: integer
+          format: int64
+          minimum: 0
+        tax:
+          type: integer
+          format: int64
+          minimum: 0
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        policy:
+          type: string
+    Problem:
+      type: object
+      required: [type, title, status, code, requestId]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        requestId:
+          type: string

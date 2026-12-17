@@ -1,0 +1,9 @@
+{
+  "name": "@rental/validation",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "dependencies": {
+    "zod": "^4.1.12"
+  }
+}

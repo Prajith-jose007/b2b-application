@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Roam",
+    "slug": "roam-marketplace",
+    "scheme": "roam",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.roam.marketplace"
+    },
+    "android": {
+      "package": "com.roam.marketplace"
+    },
+    "plugins": ["expo-secure-store"],
+    "extra": {
+      "apiNote": "Set EXPO_PUBLIC_API_ORIGIN to a reachable API address before starting."
+    },
+    "platforms": ["ios", "android"]
+  }
+}

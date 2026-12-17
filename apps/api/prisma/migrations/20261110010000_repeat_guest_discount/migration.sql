@@ -1,0 +1,1 @@
+ALTER TABLE "Quote" ADD COLUMN "repeatGuestDiscount" INTEGER NOT NULL DEFAULT 0;

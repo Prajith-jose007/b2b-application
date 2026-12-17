@@ -1,0 +1,43 @@
+name: Verify marketplace
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: roam
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: roam_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U roam -d roam_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      REDIS_URL: redis://127.0.0.1:6379
+      DATABASE_URL: postgresql://roam:ci-only-password@localhost:5432/roam_test?schema=public&connection_limit=12
+      NODE_ENV: test
+      DISABLE_WORKER: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npm run typecheck
+      - run: npm run test:migrations
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high

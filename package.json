@@ -1,0 +1,50 @@
+{
+  "name": "rental-marketplace",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,green \"npm run dev -w @rental/api\" \"npm run dev -w @rental/web\"",
+    "dev:web": "npm run dev -w @rental/web",
+    "dev:api": "npm run dev -w @rental/api",
+    "build": "npm run build -w @rental/api && npm run build -w @rental/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @rental/api",
+    "test:integration": "npm run test:integration -w @rental/api",
+    "db:generate": "npm run db:generate -w @rental/api",
+    "db:migrate": "npm run db:migrate -w @rental/api",
+    "db:seed": "npm run db:seed -w @rental/api",
+    "db:local": "node scripts/local-postgres.mjs",
+    "setup": "node scripts/setup.mjs",
+    "test:browser": "playwright test",
+    "release:preflight": "node scripts/release-preflight.mjs",
+    "format": "prettier --write apps packages scripts tests docs *.json *.ts --log-level warn",
+    "api:export": "node scripts/export-contract.mjs",
+    "account:password": "node scripts/reset-local-password.mjs",
+    "test:migrations": "node scripts/check-migrations.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.12",
+    "@electric-sql/pglite-socket": "^0.2.15",
+    "@playwright/test": "^1.64.1",
+    "concurrently": "^9.2.1",
+    "prettier": "^3.9.10",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "overrides": {
+    "multer": "^2.5.0",
+    "js-yaml": "^5.5.0",
+    "effect": "^3.20.0",
+    "deepmerge-ts": "^8.0.2",
+    "@expo/cli": {
+      "zod": "^4.6.6"
+    }
+  }
+}

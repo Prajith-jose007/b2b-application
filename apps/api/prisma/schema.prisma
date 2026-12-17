@@ -1,0 +1,962 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                            String                 @id @default(uuid()) @db.Uuid
+  email                         String                 @unique
+  name                          String
+  profilePhotoUrl               String?
+  whatsappNumber                String?                @unique
+  passwordHash                  String
+  role                          String                 @default("GUEST")
+  active                        Boolean                @default(true)
+  createdAt                     DateTime               @default(now())
+  mfaSecret                     String?
+  mfaPending                    String?
+  mfaPendingExpires             DateTime?
+  mfaLastCounter                Int                    @default(-1)
+  mfaRecoveryHashes             String[]               @default([])
+  adminRoleId                   String?                @db.Uuid
+  adminRole                     AdminRole?             @relation(fields: [adminRoleId], references: [id])
+  sessions                      Session[]
+  properties                    Property[]
+  guestBookings                 Booking[]              @relation("GuestBookings")
+  hostBookings                  Booking[]              @relation("HostBookings")
+  quotes                        Quote[]
+  saved                         SavedProperty[]
+  messages                      Message[]
+  reviews                       Review[]
+  guestReviewsWritten           GuestReview[]           @relation("GuestReviewAuthor")
+  guestReviewsReceived          GuestReview[]           @relation("GuestReviewRecipient")
+  resets                        PasswordReset[]
+  supportTickets                SupportTicket[]
+  hostAccount                   HostAccount?
+  itineraries                   Itinerary[]
+  inspections                   PropertyInspection[]   @relation("InspectionInspector")
+  assignedHousekeeping          HousekeepingTask[]     @relation("HousekeepingAssignee")
+  createdInspectionTemplates    InspectionTemplate[]   @relation("TemplateCreator")
+  uploadedInspectionAttachments InspectionAttachment[] @relation("InspectionAttachmentUploader")
+  approvedInspections           PropertyInspection[]   @relation("InspectionApprover")
+  reportedDamage                DamageReport[]         @relation("DamageReporter")
+  reviewedDamage                DamageReport[]         @relation("DamageReviewer")
+  createdMaintenance            MaintenanceRequest[]   @relation("MaintenanceCreator")
+  sentCleaningMessages          CleaningMessage[]      @relation("CleaningMessageSender")
+  cleaningStaffMessages         CleaningMessage[]      @relation("CleaningMessageStaff")
+}
+
+model Session {
+  id          String   @id @default(uuid()) @db.Uuid
+  tokenHash   String   @unique
+  mfaVerified Boolean  @default(false)
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Property {
+  id                  String               @id @default(uuid()) @db.Uuid
+  hostId              String               @db.Uuid
+  host                User                 @relation(fields: [hostId], references: [id])
+  agencyAccess        AgencyProperty[]
+  title               String
+  description         String
+  city                String
+  area                String               @default("")
+  roomNumber          String               @default("")
+  country             String
+  buildingType        String               @default("APARTMENT")
+  category            String
+  images              String[]
+  imageSections       Json                 @default("{}")
+  checkInVideoUrl     String?
+  equipmentGuide     String               @default("")
+  wifiNetwork        String               @default("")
+  wifiPassword       String               @default("")
+  lockboxCode        String               @default("0000")
+  guestRules         String               @default("")
+  amenities           String[]
+  nightlyPrice        Int
+  cleaningFee         Int                  @default(0)
+  currency            String               @default("USD")
+  guests              Int
+  bedrooms            Int
+  beds                Int
+  bathrooms           Int
+  latitude            Float
+  longitude           Float
+  timezone            String
+  bookingMode         String               @default("INSTANT")
+  minNights           Int                  @default(1)
+  maxNights           Int                  @default(90)
+  shortTermCancellationPolicy String       @default("FLEXIBLE")
+  longTermCancellationPolicy String        @default("FIRM_LONG_TERM")
+  nonRefundableOptionEnabled Boolean       @default(true)
+  nonRefundableDiscountBps Int             @default(1000)
+  status              String               @default("DRAFT")
+  moderationNote      String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  airbnbCalendarUrlEncrypted String?
+  airbnbCalendarExportTokenHash String? @unique
+  airbnbCalendarExportTokenEncrypted String?
+  airbnbCalendarLastSyncedAt DateTime?
+  airbnbCalendarLastAttemptAt DateTime?
+  airbnbCalendarLastError String?
+  airbnbCalendarSyncLeaseUntil DateTime?
+  airbnbCalendarSyncEnabled Boolean @default(true)
+  airbnbCalendarSyncLogs AirbnbCalendarSyncLog[]
+  reservationEmailImports ReservationEmailImport[]
+  bookings            Booking[]
+  claims              InventoryClaim[]
+  quotes              Quote[]
+  saved               SavedProperty[]
+  reviews             Review[]
+  nightlyPrices       NightlyPrice[]
+  inspections         PropertyInspection[]
+  housekeepingTasks   HousekeepingTask[]
+  damageReports       DamageReport[]
+  maintenanceRequests MaintenanceRequest[]
+  inventory           PropertyInventory[]
+  inspectionTemplates InspectionTemplate[]
+
+  @@index([status, city])
+  @@index([hostId])
+}
+
+model NightlyPrice {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id])
+  night      DateTime @db.Date
+  amount     Int
+
+  @@unique([propertyId, night])
+}
+
+model Quote {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String?  @db.Uuid
+  user              User?    @relation(fields: [userId], references: [id])
+  contactName       String?
+  contactEmail      String?
+  contactPhone      String?
+  propertyId        String   @db.Uuid
+  property          Property @relation(fields: [propertyId], references: [id])
+  checkIn           DateTime @db.Date
+  checkOut          DateTime @db.Date
+  guests            Int
+  adults            Int      @default(1)
+  children          Int      @default(0)
+  infants           Int      @default(0)
+  nights            Int
+  subtotal          Int
+  repeatGuestDiscount Int      @default(0)
+  cleaningFee       Int
+  serviceFee        Int
+  tax               Int
+  total             Int
+  currency          String
+  hostNet           Int      @default(0)
+  bookingMode       String   @default("INSTANT")
+  commissionBps     Int      @default(1000)
+  cancellationHours Int      @default(24)
+  policy            String   @default("FLEXIBLE_V1")
+  shortTermCancellationPolicy String @default("FLEXIBLE")
+  longTermCancellationPolicy String @default("FIRM_LONG_TERM")
+  nonRefundable Boolean @default(false)
+  nonRefundableDiscount Int @default(0)
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+  booking           Booking?
+
+  @@index([userId])
+}
+
+model Booking {
+  id                  String               @id @default(uuid()) @db.Uuid
+  quoteId             String               @unique @db.Uuid
+  quote               Quote                @relation(fields: [quoteId], references: [id])
+  propertyId          String               @db.Uuid
+  property            Property             @relation(fields: [propertyId], references: [id])
+  guestId             String               @db.Uuid
+  guest               User                 @relation("GuestBookings", fields: [guestId], references: [id])
+  contactName         String?
+  contactEmail        String?
+  contactPhone        String?
+  lockboxCode         String               @default("0000")
+  hostId              String               @db.Uuid
+  host                User                 @relation("HostBookings", fields: [hostId], references: [id])
+  checkIn             DateTime             @db.Date
+  checkOut            DateTime             @db.Date
+  guests              Int
+  adults              Int                  @default(1)
+  children            Int                  @default(0)
+  infants             Int                  @default(0)
+  nights              Int
+  total               Int
+  hostNet             Int                  @default(0)
+  currency            String
+  bookingMode         String               @default("INSTANT")
+  state               String               @default("PENDING_PAYMENT")
+  paymentMethod       String               @default("CARD")
+  offlinePaymentReceivedAt DateTime?
+  checkedInAt         DateTime?
+  expiresAt           DateTime?
+  approvedAt          DateTime?
+  cancelledAt         DateTime?
+  cancellationRefundAmount Int?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  guestGuideMessageSentAt DateTime?
+  guestGuideEmailSentAt DateTime?
+  dayBeforeCheckInMessageSentAt DateTime?
+  dayBeforeCheckInEmailSentAt DateTime?
+  dayOfCheckInMessageSentAt DateTime?
+  dayOfCheckInEmailSentAt DateTime?
+  dayOfCheckInWhatsAppSentAt DateTime?
+  confirmedAt DateTime?
+  bookingConfirmationEmailSentAt DateTime?
+  bookingConfirmationWhatsAppSentAt DateTime?
+  bookingConfirmationMessageSentAt DateTime?
+  dayBeforeCheckInWhatsAppSentAt DateTime?
+  checkoutSubmittedAt DateTime?
+  itineraries         Itinerary[]
+  payoutPaused        Boolean              @default(false)
+  payoutPauseReason   String?
+  payout              Payout?
+  claim               InventoryClaim?
+  payments            Payment[]
+  supportTickets      SupportTicket[]
+  conversation        Conversation?
+  reviews             Review[]
+  guestReview         GuestReview?
+  inspections         PropertyInspection[]
+  housekeepingTasks   HousekeepingTask[]
+  damageReports       DamageReport[]
+  maintenanceRequests MaintenanceRequest[]
+
+  @@index([guestId, checkIn])
+  @@index([hostId, checkIn])
+  @@index([state, expiresAt])
+  @@index([state, confirmedAt])
+}
+
+model InventoryClaim {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id])
+  bookingId  String?  @unique @db.Uuid
+  booking    Booking? @relation(fields: [bookingId], references: [id])
+  checkIn    DateTime @db.Date
+  checkOut   DateTime @db.Date
+  kind       String
+  reason     String?
+  active     Boolean  @default(true)
+  source     String   @default("INTERNAL")
+  externalEventUid String? @unique
+
+  @@index([propertyId, active])
+}
+
+model AirbnbCalendarSyncLog {
+  id String @id @default(uuid()) @db.Uuid
+  propertyId String @db.Uuid
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  status String
+  importedCount Int @default(0)
+  error String?
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+
+  @@index([propertyId, startedAt])
+}
+
+model BookingEmailAccount {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
+  refreshTokenEncrypted String
+  connectedAt DateTime @default(now())
+  lastSyncAt DateTime?
+  lastError String?
+  imports ReservationEmailImport[]
+}
+
+model ReservationEmailImport {
+  id String @id @default(uuid()) @db.Uuid
+  accountId String @db.Uuid
+  account BookingEmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  gmailMessageId String @unique
+  threadId String?
+  subject String
+  receivedAt DateTime
+  status String @default("NEEDS_REVIEW")
+  eventType String @default("RESERVATION")
+  originVerified Boolean @default(false)
+  reservationReference String?
+  propertyName String?
+  propertyId String? @db.Uuid
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  guestName String?
+  checkIn DateTime?
+  checkOut DateTime?
+  guestCount Int?
+  amount Float?
+  currency String?
+  error String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, receivedAt])
+  @@index([reservationReference])
+  @@index([propertyId, receivedAt])
+}
+
+model Payment {
+  id               String   @id @default(uuid()) @db.Uuid
+  bookingId        String   @db.Uuid
+  booking          Booking  @relation(fields: [bookingId], references: [id])
+  providerIntentId String   @unique
+  amount           Int
+  currency         String
+  state            String   @default("CREATED")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  refunds          Refund[]
+
+  @@index([bookingId])
+}
+
+model ProviderEvent {
+  id          String    @id
+  type        String
+  payload     Json
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+}
+
+model Refund {
+  id               String   @id @default(uuid()) @db.Uuid
+  paymentId        String   @db.Uuid
+  payment          Payment  @relation(fields: [paymentId], references: [id])
+  providerRefundId String?  @unique
+  amount           Int
+  state            String   @default("REQUESTED")
+  createdAt        DateTime @default(now())
+}
+
+model LedgerEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventKey  String
+  account   String
+  amount    Int
+  currency  String
+  createdAt DateTime @default(now())
+
+  @@unique([eventKey, account])
+}
+
+model SavedProperty {
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@id([userId, propertyId])
+}
+
+model Conversation {
+  id        String    @id @default(uuid()) @db.Uuid
+  bookingId String    @unique @db.Uuid
+  booking   Booking   @relation(fields: [bookingId], references: [id])
+  messages  Message[]
+  createdAt DateTime  @default(now())
+}
+
+model Message {
+  id              String       @id @default(uuid()) @db.Uuid
+  conversationId  String       @db.Uuid
+  conversation    Conversation @relation(fields: [conversationId], references: [id])
+  senderId        String       @db.Uuid
+  sender          User         @relation(fields: [senderId], references: [id])
+  clientMessageId String
+  body            String
+  createdAt       DateTime     @default(now())
+
+  @@unique([senderId, clientMessageId])
+  @@index([conversationId, createdAt])
+}
+
+model Review {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String?  @db.Uuid
+  booking    Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id])
+  authorId   String?  @db.Uuid
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName String?
+  source     String   @default("BOOKING")
+  rating     Int
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@unique([bookingId, authorId])
+  @@index([propertyId])
+  @@index([propertyId, createdAt])
+}
+
+model GuestReview {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @unique @db.Uuid
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reviewerId String   @db.Uuid
+  reviewer   User     @relation("GuestReviewAuthor", fields: [reviewerId], references: [id], onDelete: Cascade)
+  guestId    String   @db.Uuid
+  guest      User     @relation("GuestReviewRecipient", fields: [guestId], references: [id], onDelete: Cascade)
+  rating     Int
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([guestId, createdAt])
+}
+
+model IdempotencyKey {
+  id          String   @id
+  requestHash String
+  resourceId  String   @db.Uuid
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @db.Uuid
+  action     String
+  resourceId String
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Job {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  type      String
+  payload   Json
+  state     String   @default("PENDING")
+  attempts  Int      @default(0)
+  error     String?
+  nextRunAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([state, nextRunAt])
+}
+
+model PasswordReset {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model SupportTicket {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  bookingId String?  @db.Uuid
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  subject   String
+  body      String
+  state     String   @default("OPEN")
+  response  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model HostAccount {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @db.Uuid
+  user               User     @relation(fields: [userId], references: [id])
+  connectedAccountId String   @unique
+  createdAt          DateTime @default(now())
+}
+
+model Payout {
+  id                 String   @id @default(uuid()) @db.Uuid
+  bookingId          String   @unique @db.Uuid
+  booking            Booking  @relation(fields: [bookingId], references: [id])
+  amount             Int
+  currency           String
+  state              String   @default("HELD")
+  providerTransferId String?  @unique
+  error              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// Inspection unit is the whole property/listing; bedroom count is a template selector.
+model InspectionTemplate {
+  id               String                       @id @default(uuid()) @db.Uuid
+  name             String
+  propertyId       String?                      @db.Uuid
+  property         Property?                    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyCategory String?
+  bedrooms         Int?
+  version          Int                          @default(1)
+  active           Boolean                      @default(true)
+  createdById      String                       @db.Uuid
+  createdBy        User                         @relation("TemplateCreator", fields: [createdById], references: [id])
+  categories       InspectionTemplateCategory[]
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+
+  @@index([propertyId, active])
+  @@index([propertyCategory, bedrooms, active])
+}
+
+model InspectionTemplateCategory {
+  id         String                   @id @default(uuid()) @db.Uuid
+  templateId String                   @db.Uuid
+  template   InspectionTemplate       @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int                      @default(0)
+  items      InspectionTemplateItem[]
+
+  @@index([templateId, sortOrder])
+}
+
+model InspectionTemplateItem {
+  id               String                     @id @default(uuid()) @db.Uuid
+  categoryId       String                     @db.Uuid
+  category         InspectionTemplateCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name             String
+  description      String?
+  instructions     String?
+  expectedQuantity Int                        @default(1)
+  mandatory        Boolean                    @default(true)
+  enabled          Boolean                    @default(true)
+  bedroomCounts    Int[]                      @default([])
+  sortOrder        Int                        @default(0)
+
+  @@index([categoryId, enabled, sortOrder])
+}
+
+model PropertyInventory {
+  id                String    @id @default(uuid()) @db.Uuid
+  propertyId        String    @db.Uuid
+  property          Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  itemName          String
+  category          String
+  quantity          Int       @default(1)
+  condition         String    @default("GOOD")
+  purchaseDate      DateTime?
+  serialNumber      String?
+  replacementCost   Int?
+  currency          String    @default("USD")
+  referenceImageKey String?
+  active            Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([propertyId, active, category])
+}
+
+model PropertyInspection {
+  id               String                 @id @default(uuid()) @db.Uuid
+  propertyId       String                 @db.Uuid
+  property         Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  bookingId        String?                @db.Uuid
+  booking          Booking?               @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  externalEventUid String?
+  inspectorId      String?                @db.Uuid
+  inspector        User?                  @relation("InspectionInspector", fields: [inspectorId], references: [id], onDelete: SetNull)
+  kind             String
+  status           String                 @default("DRAFT")
+  result           String                 @default("IN_PROGRESS")
+  templateVersion  Int?
+  templateSnapshot Json
+  notes            String?
+  submittedAt      DateTime?
+  approvedAt       DateTime?
+  approvedById     String?                @db.Uuid
+  approvedBy       User?                  @relation("InspectionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  items            InspectionItem[]
+  attachments      InspectionAttachment[]
+  tasks            HousekeepingTask[]
+  damageReports    DamageReport[]
+
+  @@unique([bookingId, kind])
+  @@unique([externalEventUid, kind])
+  @@index([propertyId, createdAt])
+  @@index([bookingId, kind])
+  @@index([status, kind, createdAt])
+  @@index([inspectorId, status])
+}
+
+model InspectionItem {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  inspectionId          String                 @db.Uuid
+  inspection            PropertyInspection     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  templateItemId        String?                @db.Uuid
+  nameSnapshot          String
+  categorySnapshot      String
+  descriptionSnapshot   String?
+  mandatory             Boolean                @default(true)
+  expectedQuantity      Int                    @default(1)
+  actualQuantity        Int?
+  status                String                 @default("PENDING")
+  comments              String?
+  evidenceKeys          String[]               @default([])
+  damageSeverity        String?
+  repairCost            Int?
+  currency              String                 @default("USD")
+  maintenanceRequired   Boolean                @default(false)
+  cleaningPriority      String?
+  cleaningInstructions  String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  inspectionAttachments InspectionAttachment[]
+
+  @@index([inspectionId, status])
+}
+
+model InspectionAttachment {
+  id           String              @id @default(uuid()) @db.Uuid
+  inspectionId String?             @db.Uuid
+  inspection   PropertyInspection? @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  itemId       String?             @db.Uuid
+  item         InspectionItem?     @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  storageKey   String
+  originalName String
+  mimeType     String
+  checksum     String
+  uploadedById String              @db.Uuid
+  uploadedBy   User                @relation("InspectionAttachmentUploader", fields: [uploadedById], references: [id])
+  taskId       String?             @db.Uuid
+  task         HousekeepingTask?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt    DateTime            @default(now())
+
+  @@index([inspectionId, createdAt])
+  @@index([itemId])
+  @@index([taskId])
+}
+
+model HousekeepingTask {
+  id                     String                 @id @default(uuid()) @db.Uuid
+  propertyId             String                 @db.Uuid
+  property               Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  inspectionId           String?                @db.Uuid
+  inspection             PropertyInspection?    @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+  assignedToId           String?                @db.Uuid
+  assignedTo             User?                  @relation("HousekeepingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  bookingId              String?                @db.Uuid
+  booking                Booking?               @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  externalEventUid       String?                @unique
+  taskType               String                 @default("CLEANING")
+  status                 String                 @default("PENDING")
+  priority               String                 @default("NORMAL")
+  instructions           String?
+  nextLockboxCode        String?
+  staffAlertSentAt       DateTime?
+  dueAt                  DateTime?
+  completedAt            DateTime?
+  completionEvidenceKeys String[]               @default([])
+  supervisorNotes        String?
+  attachments            InspectionAttachment[]
+  messages               CleaningMessage[]
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  @@unique([bookingId, taskType])
+  @@index([propertyId, status, dueAt])
+  @@index([assignedToId, status, dueAt])
+}
+
+model CleaningMessage {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  taskId             String?                  @db.Uuid
+  task               HousekeepingTask?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  staffId            String?                  @db.Uuid
+  staff              User?                    @relation("CleaningMessageStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  senderId           String?                  @db.Uuid
+  sender             User?                    @relation("CleaningMessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  direction          String
+  senderPhone        String
+  body               String                   @default("")
+  status             String                   @default("RECEIVED")
+  providerMessageSid String?                  @unique
+  providerError      String?
+  attachments        CleaningMessageAttachment[]
+  createdAt          DateTime                 @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([staffId, createdAt])
+}
+
+model CleaningMessageAttachment {
+  id           String         @id @default(uuid()) @db.Uuid
+  messageId    String         @db.Uuid
+  message      CleaningMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  storageKey   String
+  originalName String
+  mimeType     String
+  checksum     String
+  createdAt    DateTime       @default(now())
+
+  @@index([messageId])
+}
+
+model DamageReport {
+  id                  String              @id @default(uuid()) @db.Uuid
+  propertyId          String              @db.Uuid
+  property            Property            @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  inspectionId        String?             @db.Uuid
+  inspection          PropertyInspection? @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+  bookingId           String?             @db.Uuid
+  booking             Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  reportedById        String              @db.Uuid
+  reportedBy          User                @relation("DamageReporter", fields: [reportedById], references: [id])
+  itemName            String
+  description         String
+  severity            String
+  status              String              @default("REPORTED")
+  evidenceKeys        String[]            @default([])
+  estimatedRepairCost Int?
+  actualRepairCost    Int?
+  currency            String              @default("USD")
+  resolutionNotes     String?
+  reviewedById        String?             @db.Uuid
+  reviewedBy          User?               @relation("DamageReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt          DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([propertyId, status, createdAt])
+  @@index([bookingId, status])
+}
+
+model MaintenanceRequest {
+  id              String    @id @default(uuid()) @db.Uuid
+  propertyId      String    @db.Uuid
+  property        Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  bookingId       String?   @db.Uuid
+  booking         Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  category        String
+  title           String
+  description     String
+  priority        String    @default("NORMAL")
+  estimatedCost   Int?
+  actualCost      Int?
+  currency        String    @default("USD")
+  status          String    @default("OPEN")
+  assignedTo      String?
+  resolutionNotes String?
+  createdById     String    @db.Uuid
+  createdBy       User      @relation("MaintenanceCreator", fields: [createdById], references: [id])
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([propertyId, status, priority])
+  @@index([status, createdAt])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Itinerary {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String
+  summary     String
+  destination String
+  country     String         @default("United Arab Emirates")
+  coverImage  String?
+  visibility  String         @default("PUBLIC")
+  status      String         @default("DRAFT")
+  bookingId   String?        @db.Uuid
+  booking     Booking?       @relation(fields: [bookingId], references: [id])
+  createdById String         @db.Uuid
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  version     Int            @default(1)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  days        ItineraryDay[]
+
+  @@index([visibility, status, destination])
+  @@index([bookingId, status])
+}
+
+model ItineraryDay {
+  id          String              @id @default(uuid()) @db.Uuid
+  itineraryId String              @db.Uuid
+  itinerary   Itinerary           @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  dayNumber   Int
+  title       String
+  description String              @default("")
+  activities  ItineraryActivity[]
+
+  @@unique([itineraryId, dayNumber])
+}
+
+model ItineraryActivity {
+  id              String       @id @default(uuid()) @db.Uuid
+  dayId           String       @db.Uuid
+  day             ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  position        Int
+  time            String       @default("")
+  title           String
+  description     String       @default("")
+  location        String       @default("")
+  durationMinutes Int?
+
+  @@unique([dayId, position])
+}
+
+model AdminRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  permissions String[]
+  version     Int      @default(1)
+  users       User[]
+  updatedAt   DateTime @updatedAt
+}
+
+model Agency {
+  id            String           @id @default(uuid()) @db.Uuid
+  name          String
+  type          String
+  contactName   String
+  email         String
+  phone         String           @default("")
+  country       String
+  address       String           @default("")
+  licenseNumber String           @default("")
+  taxNumber     String           @default("")
+  status        String           @default("PENDING")
+  commissionBps Int              @default(0)
+  paymentTerms  String           @default("")
+  apiEnabled    Boolean          @default(false)
+  approvedBy    String?          @db.Uuid
+  approvedAt    DateTime?
+  createdBy     String           @db.Uuid
+  version       Int              @default(1)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  inventory     AgencyProperty[]
+  clients       AgencyClient[]
+
+  @@index([status])
+}
+
+model AgencyProperty {
+  agencyId   String   @db.Uuid
+  agency     Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  @@id([agencyId, propertyId])
+}
+
+model AgencyClient {
+  id         String    @id @default(uuid()) @db.Uuid
+  agencyId   String    @db.Uuid
+  agency     Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name       String
+  secretHash String    @unique
+  scopes     String[]
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model DocumentType {
+  id             String                 @id @default(uuid()) @db.Uuid
+  name           String
+  ownerType      String
+  required       Boolean                @default(true)
+  country        String                 @default("")
+  requiresExpiry Boolean                @default(true)
+  active         Boolean                @default(true)
+  version        Int                    @default(1)
+  documents      VerificationDocument[]
+  createdAt      DateTime               @default(now())
+}
+
+model VerificationDocument {
+  id              String       @id @default(uuid()) @db.Uuid
+  typeId          String       @db.Uuid
+  type            DocumentType @relation(fields: [typeId], references: [id])
+  ownerType       String
+  ownerId         String       @db.Uuid
+  originalName    String
+  mimeType        String
+  storageKey      String
+  checksum        String
+  scanStatus      String       @default("UNSCANNED")
+  issuedDate      DateTime?    @db.Date
+  expiryDate      DateTime?    @db.Date
+  status          String       @default("PENDING")
+  rejectionReason String?
+  verifiedBy      String?      @db.Uuid
+  verifiedAt      DateTime?
+  version         Int          @default(1)
+  uploadedBy      String       @db.Uuid
+  createdAt       DateTime     @default(now())
+
+  @@index([ownerType, ownerId, status])
+  @@index([expiryDate])
+}
+
+model IntegrationInstance {
+  id            String    @id @default(uuid()) @db.Uuid
+  provider      String
+  name          String
+  environment   String    @default("SANDBOX")
+  enabled       Boolean   @default(false)
+  health        String    @default("UNTESTED")
+  lastSuccessAt DateTime?
+  lastError     String?
+  version       Int       @default(1)
+  createdBy     String    @db.Uuid
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model ContentEntry {
+  id             String   @id @default(uuid()) @db.Uuid
+  slug           String   @unique
+  kind           String
+  title          String
+  body           String
+  seoDescription String   @default("")
+  status         String   @default("DRAFT")
+  version        Int      @default(1)
+  createdBy      String   @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
