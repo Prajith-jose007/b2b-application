@@ -72,6 +72,7 @@ model Property {
   city                String
   area                String               @default("")
   roomNumber          String               @default("")
+  blockFloorDoor      String               @default("")
   country             String
   buildingType        String               @default("APARTMENT")
   category            String

@@ -26,6 +26,17 @@ function whatsappNumber(phone: string, country: string) {
   const national = compact.replace(/^0/, '');
   return /^\d{7,12}$/.test(national) ? `+${countryCode}${national}` : null;
 }
+function localMinuteOfDay(timezone: string, instant: Date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value);
+  return hour * 60 + minute;
+}
 @Injectable()
 export class Worker implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -173,7 +184,7 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
         this.lastGuestGuideSchedule = Date.now();
         await this.sendDayBeforeCheckInReminders();
       }
-      if (Date.now() - this.lastDayOfCheckInSchedule > 60000) {
+      if (Date.now() - this.lastDayOfCheckInSchedule > 5000) {
         this.lastDayOfCheckInSchedule = Date.now();
         await this.sendDayOfCheckInDetails();
       }
@@ -258,12 +269,12 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
 
   private async sendDayBeforeCheckInReminders(now = new Date()) {
     const emailConfigured = !!(process.env.EMAIL_PROVIDER_API_KEY && process.env.EMAIL_FROM);
-    const useMetaWhatsApp = metaWhatsAppConfigured() && !!process.env.META_WHATSAPP_CHECKIN_TEMPLATE;
+    const useMetaWhatsApp = metaWhatsAppConfigured() && !!process.env.META_WHATSAPP_DAY_BEFORE_TEMPLATE;
     const useTwilioWhatsApp = !!(
       process.env.TWILIO_ACCOUNT_SID &&
       process.env.TWILIO_AUTH_TOKEN &&
       process.env.TWILIO_WHATSAPP_FROM &&
-      process.env.TWILIO_WHATSAPP_CHECKIN_CONTENT_SID
+      process.env.TWILIO_WHATSAPP_DAY_BEFORE_CONTENT_SID
     );
     const whatsappConfigured = useMetaWhatsApp || useTwilioWhatsApp;
     const candidateStart = new Date(now.getTime() - 2 * 86400000);
@@ -295,10 +306,14 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
       reminderDate.setUTCDate(reminderDate.getUTCDate() - 1);
       if (today !== reminderDate.toISOString().slice(0, 10)) continue;
       const isValleyHeights = property.title.toLowerCase().includes('valley heights');
+      const isRiara = `${property.title} ${property.area || ''}`.toLowerCase().includes('riara');
       const mapUrl = bookingWelcomeMapUrl(property);
-      const address = isValleyHeights
-        ? 'Valley Heights Apartments\nOloitoktok Road\nLavington\nNairobi'
-        : bookingWelcomeLocation(property);
+      const address = isRiara
+        ? 'Riara One Residence\nRiara road\nLavington\nNairobi'
+        : isValleyHeights
+          ? 'Valley Heights Apartments\nOloitoktok road\nLavington\nNairobi'
+          : bookingWelcomeLocation(property);
+      const locationLabel = isRiara ? 'Riara location' : `${bookingWelcomeLocation(property)} location`;
       const message = [
         `Hello ${booking.contactName || booking.guest.name}, your check-in at ${property.title} is tomorrow (${checkIn}).`,
         '',
@@ -379,15 +394,11 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
         if (!toNumber) continue;
         try {
           if (useMetaWhatsApp) {
-            await sendMetaWhatsAppTemplate(toNumber, process.env.META_WHATSAPP_CHECKIN_TEMPLATE!, [
+            await sendMetaWhatsAppTemplate(toNumber, process.env.META_WHATSAPP_DAY_BEFORE_TEMPLATE!, [
               booking.contactName || booking.guest.name,
-              'Sent on check-in day',
+              locationLabel,
               address,
               mapUrl,
-              'Sent on check-in day',
-              'Sent on check-in day',
-              'Sent on check-in day',
-              checkIn,
             ]);
           } else {
           const accountSid = process.env.TWILIO_ACCOUNT_SID!;
@@ -401,16 +412,12 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
             body: new URLSearchParams({
               To: `whatsapp:${toNumber}`,
               From: from,
-              ContentSid: process.env.TWILIO_WHATSAPP_CHECKIN_CONTENT_SID!,
+              ContentSid: process.env.TWILIO_WHATSAPP_DAY_BEFORE_CONTENT_SID!,
               ContentVariables: JSON.stringify({
                 '1': booking.contactName || booking.guest.name,
-                '2': 'Sent on check-in day',
+                '2': locationLabel,
                 '3': address,
                 '4': mapUrl,
-                '5': 'Sent on check-in day',
-                '6': 'Sent on check-in day',
-                '7': 'Sent on check-in day',
-                '8': checkIn,
               }),
             }),
             signal: AbortSignal.timeout(10000),
@@ -502,10 +509,20 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
       }
 
       if (whatsappEnabled && !booking.dayOfCheckInWhatsAppSentAt && booking.contactPhone) {
+        // Send at 06:00 or on the first worker poll after 06:00 in the property's
+        // own timezone. Never send access codes before the scheduled morning.
+        if (localMinuteOfDay(property.timezone, now) < 6 * 60) continue;
         const toNumber = whatsappNumber(booking.contactPhone, property.country);
         if (!toNumber) continue;
         try {
-          const values = [guestName, property.roomNumber || 'Contact your host', address, mapUrl, booking.lockboxCode !== '0000' ? booking.lockboxCode : 'Your host will send this shortly', property.wifiNetwork || 'Not provided', property.wifiPassword || 'Not provided', checkIn];
+          const values = [
+            guestName,
+            property.roomNumber || 'Contact your host for your apartment number.',
+            property.blockFloorDoor || 'Contact your host for block, floor, and door details.',
+            booking.lockboxCode !== '0000' ? booking.lockboxCode : 'Your host will send this shortly.',
+            property.wifiNetwork || 'Not provided',
+            property.wifiPassword || 'Not provided',
+          ];
           if (useMetaWhatsApp) {
             await sendMetaWhatsAppTemplate(toNumber, process.env.META_WHATSAPP_CHECKIN_TEMPLATE!, values);
           } else {
@@ -638,12 +655,7 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
           if (useMetaWhatsApp) {
             await sendMetaWhatsAppTemplate(toNumber, process.env.META_WHATSAPP_BOOKING_TEMPLATE!, [
               guestName,
-              property.title,
-              checkIn,
-              checkOut,
-              'Location will be sent one day before check-in',
-              'Sent one day before check-in',
-              'Room number, Wi-Fi details, and self check-in code will arrive on check-in day',
+              bookingWelcomeLocation(property),
             ]);
           } else {
           const accountSid = process.env.TWILIO_ACCOUNT_SID!;
@@ -667,12 +679,7 @@ export class Worker implements OnModuleInit, OnModuleDestroy {
                 ContentSid: process.env.TWILIO_WHATSAPP_CONTENT_SID!,
                 ContentVariables: JSON.stringify({
                   '1': guestName,
-                  '2': property.title,
-                  '3': checkIn,
-                  '4': checkOut,
-                  '5': 'Location will be sent one day before check-in',
-                '6': 'Sent one day before check-in',
-                '7': 'Room number, Wi-Fi details, and self check-in code will arrive on check-in day',
+                  '2': bookingWelcomeLocation(property),
                 }),
               }),
               signal: AbortSignal.timeout(10000),

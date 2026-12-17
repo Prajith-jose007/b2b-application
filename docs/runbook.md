@@ -34,7 +34,31 @@ The earlier host-only signed-upload endpoints remain available for compatible cl
 
 ## Email
 
-`EMAIL_PROVIDER_API_KEY` is a Resend key; `EMAIL_FROM` must be a verified sender. Reset tokens are single use, hashed at rest, expire after 30 minutes, and revoke all sessions when used. The public response returns before account lookup/delivery to reduce enumeration timing differences. Tokens and reset links are not logged. A booking hold creates a short welcome message without room or access details. Once confirmed, a separate confirmation is sent through the app, email, and configured WhatsApp. One day before check-in, the guest receives the room number, property location, Wi-Fi details, and booking-specific door code in the app/email and, when configured, WhatsApp. The guest's checkout submission sends a thank-you and review prompt in the app. Configure `TWILIO_WHATSAPP_CONTENT_SID` and `TWILIO_WHATSAPP_CHECKIN_CONTENT_SID` with approved templates matching the variable contracts in `.env.example`; delivery retries while provider calls fail.
+`EMAIL_PROVIDER_API_KEY` is a Resend key; `EMAIL_FROM` must be a verified sender. Reset tokens are single use, hashed at rest, expire after 30 minutes, and revoke all sessions when used. The public response returns before account lookup/delivery to reduce enumeration timing differences. Tokens and reset links are not logged. A booking hold creates a short welcome message without room or access details. Once confirmed, the app sends a booking confirmation, while email and configured WhatsApp send the host's booking welcome wording. The WhatsApp booking welcome template variables are guest name and the property's location/address, in that order; the provider template must be approved with those placeholders. One day before check-in, the guest receives a location and map-pin message. Its separate approved WhatsApp template variables are guest name, location label, address, and map URL. The check-in-day WhatsApp template is sent at 06:00 in the property's local timezone (on the first worker poll at or after that time). Its variables are guest name, apartment/room number, block/floor/door details, booking-specific lockbox code, Wi-Fi network, and Wi-Fi password. Admins enter apartment and block/floor/door details and Wi-Fi values in the listing's Guest check-in guide. The guest's checkout submission sends a thank-you and review prompt in the app. Configure `TWILIO_WHATSAPP_CONTENT_SID`, `TWILIO_WHATSAPP_DAY_BEFORE_CONTENT_SID`, and `TWILIO_WHATSAPP_CHECKIN_CONTENT_SID` with approved templates matching the variable contracts in `.env.example`; delivery retries while provider calls fail.
+
+Use this body for the approved check-in-day WhatsApp template; keep the placeholders in this order:
+
+```text
+Good Morning {{1}}
+Please use these self check in details when you are arrive at check in time.
+
+You're apartment
+{{2}}
+
+It's in block {{3}}
+
+Self check in
+Keylock code - {{4}}
+
+WiFi network name - {{5}}
+Password {{6}}
+
+If you have any further questions please don't hesitate to call 0791497065 on arrival.
+
+Warm regards
+```
+
+Here `{{2}}` is the apartment/room number, `{{3}}` is the block/floor/door description, and `{{4}}` is the booking's generated lockbox code (not a fixed sample code). The Wi-Fi fields come from the property's admin listing settings.
 
 ### Airbnb calendar and Gmail reservations
 

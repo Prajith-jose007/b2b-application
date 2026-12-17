@@ -500,9 +500,12 @@ export function ListingForm({
           </section>
           <fieldset className="full guest-guide-fields">
             <legend>Guest check-in guide</legend>
-            <p className="page-subtitle">Sent to the guest one day before check-in by email and in the app. Leave details blank if they do not apply.</p>
+            <p className="page-subtitle">Room, block/floor/door, Wi-Fi, and self check-in details are sent to confirmed guests on check-in day.</p>
             <label className="field full">Room / apartment number
               <input name="roomNumber" defaultValue={p?.roomNumber || ''} maxLength={100} placeholder="For example, Apartment 502" />
+            </label>
+            <label className="field full">Block, floor, and door details
+              <input name="blockFloorDoor" defaultValue={p?.blockFloorDoor || ''} maxLength={200} placeholder="For example, Block A, 15th floor, door A1507-1" />
             </label>
             <label className="field full">Auto-generated 4-digit lockbox code
               <input value={p?.lockboxCode || 'Generated automatically when this listing is saved'} readOnly />

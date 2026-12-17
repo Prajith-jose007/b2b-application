@@ -8,7 +8,7 @@ type WelcomeProperty = {
 };
 
 export function bookingWelcomeMessage(guestName: string, property: WelcomeProperty) {
-  return `Dear ${guestName}\n\nThank you  for booking with us. \n\n\nOur standard check in time is 14:00hrs and check out time is 10:00hrs.\n\nYou will need to present your ID to security when coming  to the apartment.  \n\nThe apartments location is below; \n\n${bookingWelcomeLocation(property)}\n\n\n${bookingWelcomeMapUrl(property)}  \n\nYour stay uses self check-in; your room number, door lock code, and WiFi details will be sent on the day of check-in.\n\nWe will send you the apartment information closer to your check in date.   \n\nShould you have any further queries feel free to contact us via WhatsApp on +254117123456 or call directly on 0791497065.\n\nWarm regards`;
+  return `Dear ${guestName},\n\nThank you  for booking with us. \n\n\nOur standard check in time is 14:00hrs and check out time is 10:00hrs.\n\nYou will need to present your ID to security when coming  to the apartment.  \n\nThe apartments location is below; \n\n${bookingWelcomeLocation(property)}\n\nWe will meet you at the apartment and give you the keys and WiFi code to the apartment.\n\nWherever necessary,  we can also facilitate a self check-in to accommodate a smooth check-in process if you prefer or whenever necessary. \n\nWe will send you the apartment information closer to your check in date.   \n\nShould you have any further queries feel free to contact us via WhatsApp on +254117123456 or call directly on 0791497065.\n\nWarm regards`;
 }
 
 export function bookingConfirmationMessage(

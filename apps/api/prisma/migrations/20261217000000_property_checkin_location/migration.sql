@@ -1,0 +1,2 @@
+ALTER TABLE "Property"
+ADD COLUMN "blockFloorDoor" TEXT NOT NULL DEFAULT '';

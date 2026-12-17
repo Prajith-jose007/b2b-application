@@ -52,6 +52,7 @@ export const listingSchema = z
     buildingType: z.enum(['APARTMENT', 'VILLA', 'TOWNHOUSE', 'CABIN']).default('APARTMENT'),
     area: z.string().trim().max(100).optional(),
     roomNumber: z.string().trim().max(100).default(''),
+    blockFloorDoor: z.string().trim().max(200).default(''),
     currency: z.enum(['USD', 'AED', 'GBP']).optional(),
     category: z.enum(['Cabins', 'Beachfront', 'Countryside', 'Design', 'City stays', 'Mountains']),
     images: z.array(imageUrlSchema).min(1).max(MAX_PROPERTY_IMAGES),
