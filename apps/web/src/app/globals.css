@@ -5000,6 +5000,26 @@ td small {
   margin: 18px 0 30px;
   padding: 0;
 }
+
+.admin-calendar-connect-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--line, #deded9);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.admin-calendar-connect-shortcut span {
+  color: var(--muted, #666);
+}
+
+#airbnb-calendar-form {
+  scroll-margin-top: 24px;
+}
 .admin-calendar-overview-toolbar {
   position: relative;
   display: flex;

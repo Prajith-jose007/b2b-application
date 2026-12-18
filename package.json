@@ -17,6 +17,7 @@
     "db:generate": "npm run db:generate -w @rental/api",
     "db:migrate": "npm run db:migrate -w @rental/api",
     "db:seed": "npm run db:seed -w @rental/api",
+    "data:import-airbnb-listings": "node scripts/import-airbnb-listings.mjs",
     "db:local": "node scripts/local-postgres.mjs",
     "setup": "node scripts/setup.mjs",
     "test:browser": "playwright test",

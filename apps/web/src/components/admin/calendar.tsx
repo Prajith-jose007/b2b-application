@@ -122,7 +122,7 @@ export function AdminCalendar() {
     api<Property[]>('/admin/properties')
       .then((items) => {
         setProperties(items);
-        setSelected(items[0]?.id || '');
+        if (items[0]) setSelected((current) => current || items[0].id);
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -134,11 +134,16 @@ export function AdminCalendar() {
       .catch((e) => setAirbnbNotice((e as Error).message));
   }, []);
   useEffect(() => {
-    if (!properties.length) return;
     api<CalendarOverview>(`/admin/calendar?month=${month}`)
-      .then(setOverview)
+      .then((data) => {
+        setOverview(data);
+        setSelected((current) => current || data.listings[0]?.property.id || '');
+      })
       .catch((e) => setError((e as Error).message));
-  }, [properties, month]);
+  }, [month]);
+  const listingOptions = properties.length
+    ? properties.map(({ id, title, city }) => ({ id, title, city }))
+    : overview?.listings.map(({ property }) => property) || [];
   async function load() {
     if (!selected) return;
     try {
@@ -403,7 +408,28 @@ export function AdminCalendar() {
   }
   return (
     <>
-      <h2 className="section-title">Calendar</h2>
+      <div className="admin-calendar-connect-shortcut">
+        <span>
+          {!selected
+            ? 'Select a listing to connect its Airbnb calendar.'
+            : !airbnbSettings
+              ? 'Loading this listing’s Airbnb calendar status…'
+              : airbnbSettings.connected
+                ? `Airbnb calendar connected${airbnbSettings.lastSyncedAt ? ` · last synced ${new Date(airbnbSettings.lastSyncedAt).toLocaleString()}` : ''}`
+                : 'Airbnb calendar not connected for this listing.'}
+        </span>
+        <button
+          type="button"
+          className="button button-outline"
+          onClick={() =>
+            document
+              .getElementById('airbnb-calendar-form')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        >
+          Connect Airbnb calendar
+        </button>
+      </div>
       {overview && (
         <section className="admin-calendar-overview" aria-label="All listing reservations calendar">
           <div className="admin-calendar-overview-toolbar">
@@ -676,14 +702,14 @@ export function AdminCalendar() {
           }}
         >
           <option value="">Choose a listing</option>
-          {properties.map((p) => (
+          {listingOptions.map((p) => (
             <option key={p.id} value={p.id}>
               {p.title} · {p.city}
             </option>
           ))}
         </select>
       </label>
-      {!properties.length && (
+      {!listingOptions.length && (
         <section className="panel form-stack" role="status">
           <h3>No listings are configured in this environment</h3>
           <p className="page-subtitle">
@@ -717,7 +743,7 @@ export function AdminCalendar() {
             Automatically sync this calendar every 30 minutes
           </label>
           {airbnbSettings?.syncInProgress && <p className="page-subtitle">A sync is currently running.</p>}
-          <form className="form-stack" onSubmit={(event) => void saveAirbnbCalendar(event)}>
+          <form id="airbnb-calendar-form" className="form-stack" onSubmit={(event) => void saveAirbnbCalendar(event)}>
             <label>
               Airbnb calendar import URL (.ics)
               <input
@@ -813,7 +839,7 @@ export function AdminCalendar() {
         {!!emailImports.length && <details>
           <summary>Email import history · {emailImports.length} recent messages · {emailStatus?.counts.NEEDS_REVIEW || 0} need review</summary>
           <div className="table-scroll"><table><thead><tr><th>Received</th><th>Subject / guest</th><th>Stay</th><th>Listing</th><th>State</th><th>Review</th></tr></thead><tbody>
-            {emailImports.map((item) => <tr key={item.id}><td>{new Date(item.receivedAt).toLocaleString()}</td><td>{item.subject}<br />{item.guestName || 'Guest name not found'} · {item.reservationReference || 'No reference'}</td><td>{item.checkIn ? new Date(item.checkIn).toLocaleDateString() : '—'} – {item.checkOut ? new Date(item.checkOut).toLocaleDateString() : '—'}<br />{item.guestCount ? `${item.guestCount} guests` : ''} {item.amount ? `· ${item.amount} ${item.currency || ''}` : ''}</td><td>{item.propertyName || 'Unmapped'}{item.error && <small>{item.error}</small>}</td><td>{item.status} · {item.eventType} · {item.originVerified ? 'Verified sender' : 'Unverified sender'}</td><td>{item.status === 'NEEDS_REVIEW' && <><select aria-label="Map email to listing" defaultValue={item.propertyId || ''} id={`email-property-${item.id}`}><option value="">Select listing</option>{properties.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>{item.originVerified && <button type="button" disabled={emailBusy} onClick={() => void reviewBookingEmail(item.id, 'IMPORT', (document.getElementById(`email-property-${item.id}`) as HTMLSelectElement)?.value || null)}>Import</button>}<button type="button" disabled={emailBusy} onClick={() => void reviewBookingEmail(item.id, 'IGNORE', null)}>Ignore</button></>}</td></tr>)}
+            {emailImports.map((item) => <tr key={item.id}><td>{new Date(item.receivedAt).toLocaleString()}</td><td>{item.subject}<br />{item.guestName || 'Guest name not found'} · {item.reservationReference || 'No reference'}</td><td>{item.checkIn ? new Date(item.checkIn).toLocaleDateString() : '—'} – {item.checkOut ? new Date(item.checkOut).toLocaleDateString() : '—'}<br />{item.guestCount ? `${item.guestCount} guests` : ''} {item.amount ? `· ${item.amount} ${item.currency || ''}` : ''}</td><td>{item.propertyName || 'Unmapped'}{item.error && <small>{item.error}</small>}</td><td>{item.status} · {item.eventType} · {item.originVerified ? 'Verified sender' : 'Unverified sender'}</td><td>{item.status === 'NEEDS_REVIEW' && <><select aria-label="Map email to listing" defaultValue={item.propertyId || ''} id={`email-property-${item.id}`}><option value="">Select listing</option>{listingOptions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>{item.originVerified && <button type="button" disabled={emailBusy} onClick={() => void reviewBookingEmail(item.id, 'IMPORT', (document.getElementById(`email-property-${item.id}`) as HTMLSelectElement)?.value || null)}>Import</button>}<button type="button" disabled={emailBusy} onClick={() => void reviewBookingEmail(item.id, 'IGNORE', null)}>Ignore</button></>}</td></tr>)}
           </tbody></table></div>
         </details>}
       </section>

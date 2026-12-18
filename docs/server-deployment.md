@@ -210,6 +210,31 @@ The app uses committed migrations; do not use `prisma db push`, `db:seed`, local
 
 The seed script refuses production, and this repo does not document a production bootstrap-admin CLI. Do not create an admin by editing the database ad hoc or by weakening production checks. Provision the initial administrator through the audited account provisioning process used by your deployment, and require MFA before granting access. If that process has not been established, treat it as a launch blocker and arrange it with the application owner before going live.
 
+### Import the existing local Airbnb listings
+
+The local PGlite database is separate from production. To copy only the Airbnb-mapped properties and their calendar settings, run the repository transfer utility from the workspace that contains `.local/pglite`. It matches destination hosts by the existing host email (without copying user accounts), matches properties by Airbnb listing ID, and does not delete production records. It also re-encrypts iCal URLs with the production calendar key and uploads local listing photos to production S3. It does not transfer guests, bookings, payments, reviews, or local Airbnb date claims; the production worker fetches those calendar dates from each imported feed.
+
+First apply production migrations and back up the production database. Then provide these values to the process through a private environment/secret manager; do not paste them into chat or commit them:
+
+- `PRODUCTION_DATABASE_URL`: production PostgreSQL URL with TLS.
+- For an intentional SSH tunnel only, `PRODUCTION_DATABASE_ALLOW_LOCAL_TUNNEL=true` permits a localhost PostgreSQL endpoint (the local PGlite port `54329` is always rejected).
+- `PRODUCTION_AIRBNB_CALENDAR_ENCRYPTION_KEY`: the exact `AIRBNB_CALENDAR_ENCRYPTION_KEY` configured for the production API.
+- `PRODUCTION_S3_REGION`, `PRODUCTION_S3_BUCKET`, `PRODUCTION_S3_PUBLIC_BASE_URL`, `PRODUCTION_S3_ACCESS_KEY_ID`, and `PRODUCTION_S3_SECRET_ACCESS_KEY` if local listing photos need copying. Set `PRODUCTION_S3_ENDPOINT` only for an S3-compatible service.
+
+The source calendar key is read from local `AIRBNB_CALENDAR_ENCRYPTION_KEY`, then `ADMIN_MFA_ENCRYPTION_KEY`, then `.local/admin-mfa.key`. Stop `npm run db:local` before running the utility because it reads the local PGlite data directory directly. The default command is a dry run:
+
+```sh
+npm run data:import-airbnb-listings
+```
+
+Review the listed Airbnb IDs and create/update actions. To apply the idempotent transfer:
+
+```sh
+npm run data:import-airbnb-listings -- --apply
+```
+
+The command requires a matching active `HOST` account in production for each local listing owner and fails before database writes if any owner is missing. After import, confirm the listings in Admin → Listings, then use Admin → Calendar → Sync all connected listings. Keep `DISABLE_WORKER=false` so future imports run every 30 minutes. The script reports only listing IDs/titles, counts, and action results; it does not print private calendar URLs, credentials, host emails, Wi-Fi passwords, or lock codes.
+
 ## 7. Configure HTTPS ingress and routes
 
 Terminate TLS at Nginx/load balancer and redirect HTTP to HTTPS. Keep API and web upstreams on a private network. The supplied Nginx config is a starting point at [infrastructure/nginx/nginx.conf](../infrastructure/nginx/nginx.conf); it is plain HTTP behind a TLS-terminating ingress. It already forwards WebSocket upgrade headers for `/api/`, needed by Socket.IO. Confirm the ingress also:
