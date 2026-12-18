@@ -873,7 +873,7 @@ function AdminListingCollection({
         </div>
       </div>
     </div>
-    {!filtered.length ? <div className="panel admin-listing-empty">{search ? 'No listings match your search.' : 'No listings yet. Add a listing to get started.'}</div> : view === 'list' ? <div className="panel table-wrap admin-listings-table"><table>
+    {!filtered.length ? <div className="panel admin-listing-empty">{search ? 'No listings match your search.' : 'No listings are stored in this environment yet. Production has a separate database; create or migrate the listings there before connecting their Airbnb calendars.'}</div> : view === 'list' ? <div className="panel table-wrap admin-listings-table"><table>
       <thead><tr><th>Listing</th><th>Type</th><th>Location</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{filtered.map((property) => <tr key={property.id}>
         <td>{identity(property)}</td>

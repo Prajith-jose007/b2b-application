@@ -683,6 +683,17 @@ export function AdminCalendar() {
           ))}
         </select>
       </label>
+      {!properties.length && (
+        <section className="panel form-stack" role="status">
+          <h3>No listings are configured in this environment</h3>
+          <p className="page-subtitle">
+            Production uses its own database. Add or migrate your Roam listings there, then open
+            each listing’s Airbnb calendar settings and save its Airbnb iCal export URL. Airbnb
+            iCal sync imports blocked dates only; it does not create listings or provide guest
+            names.
+          </p>
+        </section>
+      )}
       {selected && (
         <section className="panel form-stack" aria-label="Airbnb calendar connection">
           <h3>Airbnb listing and reviews</h3>
