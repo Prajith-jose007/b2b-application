@@ -211,9 +211,14 @@ export function ListingForm({
         <div className="form-grid">
           {adminHosts && (
             <label className="full">
-              Property host
               {p && <input type="hidden" name="hostId" value={p.hostId} />}
-              <select name="hostId" required defaultValue={p?.hostId || ''} disabled={!!p}>
+              <select
+                name="hostId"
+                aria-label="Select property host"
+                required
+                defaultValue={p?.hostId || ''}
+                disabled={!!p}
+              >
                 <option value="" disabled>
                   Select an active host
                 </option>

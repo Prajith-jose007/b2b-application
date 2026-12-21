@@ -26,7 +26,12 @@ const root =
   basename(process.cwd()) === 'api' && basename(dirname(process.cwd())) === 'apps'
     ? resolve(process.cwd(), '../..')
     : process.cwd();
-export const localMediaDirectory = resolve(root, '.local/media');
+// Keep uploaded photos outside disposable release directories in production.
+// Relative overrides are resolved from the process working directory; absolute
+// paths are recommended for VPS deployments.
+export const localMediaDirectory = resolve(
+  process.env.LOCAL_MEDIA_DIRECTORY || resolve(root, '.local/media'),
+);
 const allowed = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'heif' } as const;
 const localStorageEnabled = () =>
   process.env.MEDIA_STORAGE === 'local' || process.env.NODE_ENV !== 'production';

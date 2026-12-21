@@ -141,6 +141,8 @@ PAYMENT_ONBOARDING_RETURN_URL=https://stay.example.com/host/earnings
 PAYMENT_ONBOARDING_REFRESH_URL=https://stay.example.com/host/earnings
 
 MEDIA_STORAGE=local
+# Persistent photo directory; set an absolute path outside release/build folders.
+LOCAL_MEDIA_DIRECTORY=/var/lib/roam/media
 S3_ENDPOINT=                       # omit for AWS S3, set for compatible providers
 S3_REGION=REGION
 # Required for private identity/verification documents. For MEDIA_STORAGE=s3,
@@ -168,7 +170,15 @@ AIRBNB_CALENDAR_ENCRYPTION_KEY=AT_LEAST_32_RANDOM_CHARACTERS
 
 The production preflight currently requires the above Stripe, S3, scanner, email, Twilio WhatsApp, MFA, and calendar encryption settings, even if a particular feature is not used. Generate keys with a trusted password manager/secret manager or cryptographic random generator. Never reuse the local `.env` credentials. Set payment country and onboarding return URLs to the actual supported operating country and deployed UI routes. Review `.env.example` for optional settings such as `PAYOUT_DELAY_DAYS`, Google OAuth/Gmail import, Meta WhatsApp, and integration-specific configuration.
 
-For `MEDIA_STORAGE=local` on a single VPS, create `/path/to/application/.local/media` and grant write access to the API service account. Keep it outside disposable release/build cleanup and include it in backups. Run the API with the same application root after deployments, because the default media directory is resolved from that root.
+For `MEDIA_STORAGE=local` on a single VPS, set `LOCAL_MEDIA_DIRECTORY` to a persistent absolute path (for example `/var/lib/roam/media`), create it, and grant read/write access to the API service account. Keep it outside disposable release/build cleanup and include it in backups. If omitted, the app uses `<repository-root>/.local/media`; an explicit absolute path avoids depending on the process working directory or release layout. The API writes uploads there and serves local image URLs from the same directory, so keep the setting identical across all API processes.
+
+On AlmaLinux, replace `roam` below with the user configured in your systemd service:
+
+```sh
+sudo install -d -o roam -g roam -m 0750 /var/lib/roam/media
+```
+
+Then set `MEDIA_STORAGE=local` and `LOCAL_MEDIA_DIRECTORY=/var/lib/roam/media` in the API service environment and restart that service. For S3 storage instead, use `MEDIA_STORAGE=s3` and configure the S3 photo bucket, credentials, and HTTPS public base URL. Production `MEDIA_STORAGE=auto` is rejected intentionally, because choosing ephemeral local disk implicitly can make uploaded images disappear after a deployment or restart.
 
 ## 5. Get the code and build the release
 
