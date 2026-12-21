@@ -85,18 +85,18 @@ if (env.PAYMENT_WEBHOOK_SECRET && !env.PAYMENT_WEBHOOK_SECRET.startsWith('whsec_
     'Use the signing secret from the production Stripe webhook endpoint.',
   );
 
-for (const name of [
-  'S3_BUCKET',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-  'S3_PUBLIC_BASE_URL',
-  'S3_PRIVATE_BUCKET',
-])
-  required(name);
-if (env.S3_PUBLIC_BASE_URL && !httpsUrl(env.S3_PUBLIC_BASE_URL))
-  fail('S3_PUBLIC_BASE_URL', 'Use a public HTTPS CDN or object URL.');
-if (env.MEDIA_STORAGE !== 's3')
-  fail('MEDIA_STORAGE', 'Set MEDIA_STORAGE=s3; local media storage is disabled in production.');
+if (env.MEDIA_STORAGE === 's3') pass('MEDIA_STORAGE', 'Photo storage mode is s3.');
+else if (env.MEDIA_STORAGE === 'local')
+  pass('MEDIA_STORAGE', 'Photo storage mode is local; persist and back up .local/media.');
+else
+  fail('MEDIA_STORAGE', 'Use MEDIA_STORAGE=s3 or local explicitly for production.');
+if (env.MEDIA_STORAGE === 's3') {
+  for (const name of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_BASE_URL'])
+    required(name);
+  if (env.S3_PUBLIC_BASE_URL && !httpsUrl(env.S3_PUBLIC_BASE_URL))
+    fail('S3_PUBLIC_BASE_URL', 'Use a public HTTPS CDN or object URL.');
+}
+for (const name of ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PRIVATE_BUCKET']) required(name);
 if (env.DOCUMENT_SCANNER !== 'clamdscan')
   fail(
     'DOCUMENT_SCANNER',

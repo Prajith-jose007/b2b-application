@@ -85,7 +85,7 @@ Run these as separate services/containers:
 - **API:** NestJS on internal port `4000`, including Socket.IO at `/api/socket.io`.
 - **Database:** managed/native PostgreSQL with TLS. Use PostGIS if the deployment needs geographic features.
 - **Redis:** recommended for recurring jobs and multi-instance job dispatch.
-- **Object storage:** S3-compatible storage for listing photos and private documents.
+- **Object storage:** S3-compatible storage for private documents. Listing photos can use S3 or persistent local disk on a single VPS.
 - **Ingress:** Nginx or a cloud load balancer terminates HTTPS and proxies to web/API.
 
 Only the ingress should be reachable from the public internet. Do not publish PostgreSQL, Redis, the API container port, or the web container port directly. The supplied `infrastructure/docker/compose.yml` is for local development/testing, not a production database setup. Do not use PGlite or port `54329` in production.
@@ -102,7 +102,7 @@ Create these before deployment:
 
 1. A dedicated production PostgreSQL database and least-privilege application role. Enable TLS, automated backups, point-in-time recovery if available, and network access only from the app/migration runners. Use a connection pool sized for the API and Prisma workload. Include `sslmode=require` or stronger in `DATABASE_URL`.
 2. A private Redis instance reachable only by the app network. Use `rediss://` if the provider requires TLS. Redis is recommended for the 30-minute calendar scheduler across deployments. Without Redis, keep exactly one API instance because the in-process scheduler and socket delivery are not multi-instance safe.
-3. S3-compatible object storage with a public/CDN path for listing photos and a separate private bucket for identity/verification files. Restrict credentials and bucket policies; enable encryption and lifecycle/retention rules.
+3. S3-compatible object storage with a separate private bucket for identity/verification files. Listing photos can be stored on persistent VPS disk for a single API instance, or on a public/CDN S3-compatible path. Restrict credentials and bucket policies; enable encryption and lifecycle/retention rules.
 4. Verified email sender/provider (the current email adapter expects the configured email provider key and sender).
 5. Live Stripe credentials and a production webhook endpoint targeting `https://<api-host>/api/v1/webhooks/payments/stripe`. Configure the event types required by the payment integration and copy the endpoint signing secret into the secret manager.
 6. WhatsApp credentials and approved templates if booking/check-in messages are required. The current production preflight requires the Twilio WhatsApp variables and template IDs even though Meta variables also exist; review that code/configuration mismatch before choosing Meta-only delivery.
@@ -140,14 +140,17 @@ PAYMENT_HOST_COUNTRY=KE
 PAYMENT_ONBOARDING_RETURN_URL=https://stay.example.com/host/earnings
 PAYMENT_ONBOARDING_REFRESH_URL=https://stay.example.com/host/earnings
 
-MEDIA_STORAGE=s3
+MEDIA_STORAGE=local
 S3_ENDPOINT=                       # omit for AWS S3, set for compatible providers
 S3_REGION=REGION
-S3_BUCKET=PUBLIC_LISTING_PHOTOS_BUCKET
+# Required for private identity/verification documents. For MEDIA_STORAGE=s3,
+# set S3_BUCKET and S3_PUBLIC_BASE_URL for listing/profile photos as well.
+S3_PRIVATE_BUCKET=PRIVATE_DOCUMENTS_BUCKET
 S3_ACCESS_KEY_ID=REPLACE
 S3_SECRET_ACCESS_KEY=REPLACE
-S3_PUBLIC_BASE_URL=https://cdn.example.com
-S3_PRIVATE_BUCKET=PRIVATE_DOCUMENTS_BUCKET
+# S3 photo configuration is required only when MEDIA_STORAGE=s3.
+S3_BUCKET=
+S3_PUBLIC_BASE_URL=
 DOCUMENT_SCANNER=clamdscan
 
 EMAIL_PROVIDER_API_KEY=REPLACE
@@ -164,6 +167,8 @@ AIRBNB_CALENDAR_ENCRYPTION_KEY=AT_LEAST_32_RANDOM_CHARACTERS
 ```
 
 The production preflight currently requires the above Stripe, S3, scanner, email, Twilio WhatsApp, MFA, and calendar encryption settings, even if a particular feature is not used. Generate keys with a trusted password manager/secret manager or cryptographic random generator. Never reuse the local `.env` credentials. Set payment country and onboarding return URLs to the actual supported operating country and deployed UI routes. Review `.env.example` for optional settings such as `PAYOUT_DELAY_DAYS`, Google OAuth/Gmail import, Meta WhatsApp, and integration-specific configuration.
+
+For `MEDIA_STORAGE=local` on a single VPS, create `/path/to/application/.local/media` and grant write access to the API service account. Keep it outside disposable release/build cleanup and include it in backups. Run the API with the same application root after deployments, because the default media directory is resolved from that root.
 
 ## 5. Get the code and build the release
 

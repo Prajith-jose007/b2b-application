@@ -28,6 +28,8 @@ const root =
     : process.cwd();
 export const localMediaDirectory = resolve(root, '.local/media');
 const allowed = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'heif' } as const;
+const localStorageEnabled = () =>
+  process.env.MEDIA_STORAGE === 'local' || process.env.NODE_ENV !== 'production';
 @Controller('media/images')
 export class MediaController {
   @Post()
@@ -93,28 +95,38 @@ export class MediaController {
         },
       });
       const key = `listing-photos/${req.user.id}/${name}`;
-      await client.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET,
-          Key: key,
-          Body: image,
-          ContentType: 'image/webp',
-          CacheControl: 'public, max-age=31536000, immutable',
-        }),
-      );
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket: process.env.S3_BUCKET,
+            Key: key,
+            Body: image,
+            ContentType: 'image/webp',
+            CacheControl: 'public, max-age=31536000, immutable',
+          }),
+        );
+      } catch (error) {
+        console.error('Listing photo storage upload failed', error);
+        throw new ServiceUnavailableException('Photo storage is unavailable. Check the S3 bucket and credentials.');
+      }
       return { data: { url: `${process.env.S3_PUBLIC_BASE_URL!.replace(/\/$/, '')}/${key}` } };
     }
-    if (process.env.NODE_ENV === 'production' || process.env.MEDIA_STORAGE === 's3')
+    if (process.env.MEDIA_STORAGE === 's3' || (process.env.NODE_ENV === 'production' && !localStorageEnabled()))
       throw new ServiceUnavailableException(
-        'Configure S3 photo storage before uploading in production.',
+        'Photo storage is not configured. Set MEDIA_STORAGE=local for persistent VPS disk storage, or configure S3.',
       );
-    await mkdir(localMediaDirectory, { recursive: true });
-    await writeFile(resolve(localMediaDirectory, name), image, { flag: 'wx' });
+    try {
+      await mkdir(localMediaDirectory, { recursive: true });
+      await writeFile(resolve(localMediaDirectory, name), image, { flag: 'wx' });
+    } catch (error) {
+      console.error('Local listing photo storage write failed', error);
+      throw new ServiceUnavailableException('Photo storage is not writable. Check the API user permissions.');
+    }
     return { data: { url: `/api/v1/media/images/${name}` } };
   }
   @Get(':name') async image(@Param('name') name: string, @Res() res: Response) {
     if (
-      process.env.NODE_ENV === 'production' ||
+      !localStorageEnabled() ||
       !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.webp$/.test(name)
     )
       throw new NotFoundException('Photo not found.');

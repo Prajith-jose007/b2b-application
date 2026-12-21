@@ -57,9 +57,14 @@ async function profilePhoto(file: NonNullable<RegistrationFiles['profilePhoto']>
     await publicStorage().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key, Body: image, ContentType: 'image/webp', CacheControl: 'public, max-age=31536000, immutable' }));
     return `${process.env.S3_PUBLIC_BASE_URL!.replace(/\/$/, '')}/${key}`;
   }
-  if (process.env.NODE_ENV === 'production' || process.env.MEDIA_STORAGE === 's3') throw new ServiceUnavailableException('Configure public photo storage before account registration.');
-  await mkdir(localMediaDirectory, { recursive: true });
-  await writeFile(resolve(localMediaDirectory, filename), image, { flag: 'wx' });
+  if (process.env.MEDIA_STORAGE === 's3' || (process.env.NODE_ENV === 'production' && process.env.MEDIA_STORAGE !== 'local')) throw new ServiceUnavailableException('Configure public photo storage before account registration. Set MEDIA_STORAGE=local only when using persistent VPS disk storage.');
+  try {
+    await mkdir(localMediaDirectory, { recursive: true });
+    await writeFile(resolve(localMediaDirectory, filename), image, { flag: 'wx' });
+  } catch (error) {
+    console.error('Local profile photo storage write failed', error);
+    throw new ServiceUnavailableException('Photo storage is not writable. Check the API user permissions.');
+  }
   return `/api/v1/media/images/${filename}`;
 }
 async function identityProof(file: NonNullable<RegistrationFiles['idProof']>[number], userId: string) {
