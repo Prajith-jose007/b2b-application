@@ -217,14 +217,15 @@ The seed script refuses production, and this repo does not document a production
 
 ### Import the existing local Airbnb listings
 
-The local PGlite database is separate from production. To copy only the Airbnb-mapped properties and their calendar settings, run the repository transfer utility from the workspace that contains `.local/pglite`. It matches destination hosts by the existing host email (without copying user accounts), matches properties by Airbnb listing ID, and does not delete production records. It also re-encrypts iCal URLs with the production calendar key and uploads local listing photos to production S3. It does not transfer guests, bookings, payments, reviews, or local Airbnb date claims; the production worker fetches those calendar dates from each imported feed.
+The local PGlite database is separate from production; production cannot read the local database automatically. To copy only Airbnb-mapped properties and their calendar settings, run the transfer utility from the workspace containing `.local/pglite`. It matches production hosts by email (without copying user accounts), matches properties by Airbnb listing ID, and does not delete unrelated production records. It re-encrypts iCal URLs with the production calendar key. It does not transfer guests, bookings, payments, reviews, or local Airbnb date claims; the production worker fetches dates from each imported feed.
 
 First apply production migrations and back up the production database. Then provide these values to the process through a private environment/secret manager; do not paste them into chat or commit them:
 
 - `PRODUCTION_DATABASE_URL`: production PostgreSQL URL with TLS.
 - For an intentional SSH tunnel only, `PRODUCTION_DATABASE_ALLOW_LOCAL_TUNNEL=true` permits a localhost PostgreSQL endpoint (the local PGlite port `54329` is always rejected).
 - `PRODUCTION_AIRBNB_CALENDAR_ENCRYPTION_KEY`: the exact `AIRBNB_CALENDAR_ENCRYPTION_KEY` configured for the production API.
-- `PRODUCTION_S3_REGION`, `PRODUCTION_S3_BUCKET`, `PRODUCTION_S3_PUBLIC_BASE_URL`, `PRODUCTION_S3_ACCESS_KEY_ID`, and `PRODUCTION_S3_SECRET_ACCESS_KEY` if local listing photos need copying. Set `PRODUCTION_S3_ENDPOINT` only for an S3-compatible service.
+- `PRODUCTION_MEDIA_STORAGE=s3` and `PRODUCTION_S3_REGION`, `PRODUCTION_S3_BUCKET`, `PRODUCTION_S3_PUBLIC_BASE_URL`, `PRODUCTION_S3_ACCESS_KEY_ID`, and `PRODUCTION_S3_SECRET_ACCESS_KEY` if local photos need copying to S3. Set `PRODUCTION_S3_ENDPOINT` only for an S3-compatible service.
+- If production uses single-VPS local photo storage, set `PRODUCTION_MEDIA_STORAGE=local` and `PRODUCTION_LOCAL_MEDIA_DIRECTORY` to the exact persistent media directory used by the API. Run the import on that VPS after securely copying the local `.local/pglite` and `.local/media` source data there; a remote database connection alone cannot copy files onto the VPS.
 
 The source calendar key is read from local `AIRBNB_CALENDAR_ENCRYPTION_KEY`, then `ADMIN_MFA_ENCRYPTION_KEY`, then `.local/admin-mfa.key`. Stop `npm run db:local` before running the utility because it reads the local PGlite data directory directly. The default command is a dry run:
 

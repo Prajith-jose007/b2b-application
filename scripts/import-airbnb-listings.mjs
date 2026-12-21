@@ -11,7 +11,8 @@ import {
   scryptSync,
   randomUUID,
 } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { constants, existsSync, readFileSync } from 'node:fs';
+import { copyFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = process.cwd();
@@ -171,8 +172,14 @@ try {
     }
   }
   const publicBase = imagePlan.size ? process.env.PRODUCTION_S3_PUBLIC_BASE_URL?.trim().replace(/\/$/, '') : '';
-  if (publicBase && !publicBase.startsWith('https://')) throw new Error('PRODUCTION_S3_PUBLIC_BASE_URL must use HTTPS.');
-  if (apply && imagePlan.size) {
+  const targetMediaStorage = process.env.PRODUCTION_MEDIA_STORAGE || 's3';
+  if (imagePlan.size && !['s3', 'local'].includes(targetMediaStorage))
+    throw new Error('Set PRODUCTION_MEDIA_STORAGE to s3 or local when importing local photos.');
+  if (targetMediaStorage === 's3' && publicBase && !publicBase.startsWith('https://')) throw new Error('PRODUCTION_S3_PUBLIC_BASE_URL must use HTTPS.');
+  const targetLocalMedia = targetMediaStorage === 'local' && imagePlan.size
+    ? resolve(required('PRODUCTION_LOCAL_MEDIA_DIRECTORY'))
+    : null;
+  if (apply && imagePlan.size && targetMediaStorage === 's3') {
     const region = required('PRODUCTION_S3_REGION');
     required('PRODUCTION_S3_BUCKET');
     required('PRODUCTION_S3_PUBLIC_BASE_URL');
@@ -195,14 +202,27 @@ try {
     mode: apply ? 'APPLY' : 'DRY RUN',
     sourceListings: records.length,
     localImagesToUpload: imagePlan.size,
-    imageStorageReady: !imagePlan.size || !!publicBase,
+    targetMediaStorage: imagePlan.size ? targetMediaStorage : undefined,
+    imageStorageReady: !imagePlan.size || (targetMediaStorage === 'local' ? !!targetLocalMedia : !!publicBase),
     mappings: plan,
     message: apply ? undefined : 'No production data was changed. Add --apply to perform this idempotent import.',
   }, null, 2));
   if (!apply) process.exitCode = 0;
   else {
     const imageUrls = new Map();
+    if (targetMediaStorage === 'local' && imagePlan.size) await mkdir(targetLocalMedia, { recursive: true });
     for (const [filename, path] of imagePlan) {
+      if (targetMediaStorage === 'local') {
+        const targetPath = resolve(targetLocalMedia, filename);
+        if (existsSync(targetPath)) {
+          const existingHash = createHash('sha256').update(readFileSync(targetPath)).digest('hex');
+          const sourceHash = createHash('sha256').update(readFileSync(path)).digest('hex');
+          if (existingHash !== sourceHash)
+            throw new Error(`Production already has a different photo with ID ${filename}; no listing changes were committed.`);
+        } else await copyFile(path, targetPath, constants.COPYFILE_EXCL);
+        imageUrls.set(filename, `/api/v1/media/images/${filename}`);
+        continue;
+      }
       const bytes = readFileSync(path);
       const suffix = randomUUID();
       // The production listing owner is represented in the object key to match the app's media layout.
