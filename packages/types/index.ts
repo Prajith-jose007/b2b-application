@@ -14,6 +14,7 @@ export interface Property {
   city: string;
   area?: string;
   roomNumber?: string;
+  blockFloorDoor?: string;
   country: string;
   buildingType?: string;
   category: string;

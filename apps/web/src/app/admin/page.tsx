@@ -6,6 +6,7 @@ import { AdminOverview, AdminReports } from '@/components/admin/overview';
 import { AdminAgencies } from '@/components/admin/agencies';
 import { AdminDocuments } from '@/components/admin/documents';
 import { AdminIntegrations } from '@/components/admin/integrations';
+import { AdminAirbnbCalendars } from '@/components/admin/airbnb-calendars';
 import { AdminPublishing, AdminGeneralSettings } from '@/components/admin/publishing';
 import { AdminAccess } from '@/components/admin/access';
 import {
@@ -84,6 +85,7 @@ const tabDomain: Record<string, string> = {
   Listings: 'properties',
   Reservations: 'bookings',
   Calendar: 'properties',
+  'Airbnb integration': 'properties',
   'Today & Upcoming': 'bookings',
   'Checkout summary': 'inspection',
   'Cleaning Management': 'housekeeping',
@@ -154,7 +156,7 @@ function AdminWorkspace() {
     setError('');
     try {
       if (
-        ['Calendar', 'Cleaning Management', 'Check-out', 'Checkout summary', 'Messages', 'Content', 'Configuration'].includes(tab)
+        ['Calendar', 'Airbnb integration', 'Cleaning Management', 'Check-out', 'Checkout summary', 'Messages', 'Content', 'Configuration'].includes(tab)
       )
         return;
       if (tab === 'Settings') setFinance(await api('/admin/settings'));
@@ -349,6 +351,7 @@ function AdminWorkspace() {
             ['Checkout summary', 'Checkout summary', FileCheck],
             ['Cleaning management', 'Cleaning Management', Sparkles],
             ['Reports', 'Reports', Download],
+            ['Airbnb integration', 'Airbnb integration', Plug],
             ['Website setup', 'Configuration', Settings],
             ['CMS & communications', 'Content', Megaphone],
             ['Agents', 'Agencies', Building2],
@@ -437,6 +440,8 @@ function AdminWorkspace() {
             <AdminItineraries initialBookingId={assignedBooking} />
           ) : tab === 'Calendar' ? (
             <AdminCalendar />
+          ) : tab === 'Airbnb integration' ? (
+            <AdminAirbnbCalendars onOpenCalendar={() => setTab('Calendar')} />
           ) : ['Payments', 'Payouts', 'Operations'].includes(tab) ? (
             <AdminFinance key={tab} kind={tab as 'Payments' | 'Payouts' | 'Operations'} />
           ) : tab === 'People' ? (

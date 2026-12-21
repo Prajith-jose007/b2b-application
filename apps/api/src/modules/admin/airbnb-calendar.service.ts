@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Injectable, Inject, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException, NotFoundException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { Database } from '../../common/db';
 import { localMediaDirectory } from '../properties/media.controller';
 
@@ -17,7 +17,7 @@ const secretKey = () => {
     }
   }
   if (!secret || secret.length < 32)
-    throw new Error('Set AIRBNB_CALENDAR_ENCRYPTION_KEY to a secret of at least 32 characters.');
+    throw new ServiceUnavailableException('Airbnb calendar settings are unavailable. Configure AIRBNB_CALENDAR_ENCRYPTION_KEY (at least 32 characters) in the API production environment and restart the API.');
   return scryptSync(secret, 'roam-airbnb-calendar-v1', 32);
 };
 function encryptWithKey(value: string, key: Buffer) {
@@ -61,9 +61,14 @@ function assertAirbnbFeed(raw: string) {
     throw new BadRequestException('Enter a valid Airbnb iCal URL.');
   }
   assertAirbnbHost(url);
-  if (!/^\/calendar\/ical\/\d+\.ics$/i.test(url.pathname))
+  if (!isAirbnbCalendarPath(url.pathname))
     throw new BadRequestException('Use an HTTPS Airbnb calendar export URL ending in .ics.');
   return url;
+}
+function isAirbnbCalendarPath(pathname: string) {
+  // Airbnb exports both listing-ID paths (/ical/123.ics?t=...) and opaque-token
+  // paths (/ical/t/<token>.ics). The latter is a valid calendar feed too.
+  return /^\/calendar\/ical\/(?:\d+\.ics|t\/[a-z0-9_-]{8,256}\.ics)$/i.test(pathname);
 }
 type AirbnbSources = { listingUrl: string | null; feedUrl: string | null; hideReviews?: boolean };
 function sourceUrl(raw: string): Partial<AirbnbSources> {
@@ -74,7 +79,7 @@ function sourceUrl(raw: string): Partial<AirbnbSources> {
     throw new BadRequestException('Paste a valid Airbnb embed, listing URL, or iCal URL.');
   }
   assertAirbnbHost(url);
-  if (/^\/calendar\/ical\/\d+\.ics$/i.test(url.pathname)) return { feedUrl: url.href };
+  if (isAirbnbCalendarPath(url.pathname)) return { feedUrl: url.href };
   if (/^\/rooms\/\d+\/?$/i.test(url.pathname)) return { listingUrl: url.href };
   throw new BadRequestException('Use an Airbnb room link or calendar export URL.');
 }

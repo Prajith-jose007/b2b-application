@@ -8139,6 +8139,151 @@ td small {
 .admin-airbnb-day-footnote {
   color: #73736f;
 }
+
+.admin-airbnb-integrations {
+  display: grid;
+  gap: 1.25rem;
+}
+.admin-airbnb-integrations-toolbar,
+.admin-airbnb-property-heading,
+.admin-airbnb-property-title,
+.admin-airbnb-property-actions,
+.admin-airbnb-unified-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.admin-airbnb-integrations-toolbar > p,
+.admin-airbnb-property-title p,
+.admin-airbnb-unified-heading p {
+  margin: 0;
+  color: var(--muted, #70756d);
+}
+.admin-airbnb-integrations .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.admin-airbnb-property-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.admin-airbnb-property-title {
+  justify-content: flex-start;
+}
+.admin-airbnb-property-title img {
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
+  border-radius: .75rem;
+  object-fit: cover;
+}
+.admin-airbnb-property-title h2,
+.admin-airbnb-unified-heading h2 {
+  margin: 0 0 .2rem;
+  font-size: 1.15rem;
+}
+.admin-airbnb-connection-state {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--muted, #70756d);
+  white-space: nowrap;
+}
+.admin-airbnb-connection-state i {
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  background: #858585;
+}
+.admin-airbnb-connection-state.connected i {
+  background: #168344;
+}
+.admin-airbnb-property-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.admin-airbnb-property-actions .inline-check {
+  margin-left: auto;
+}
+.admin-airbnb-property-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .65rem 1.25rem;
+  color: var(--muted, #70756d);
+  font-size: .9rem;
+}
+.admin-airbnb-property-status details {
+  flex-basis: 100%;
+}
+.admin-airbnb-property-status details summary {
+  cursor: pointer;
+  color: var(--foreground, #242424);
+}
+.admin-airbnb-property-status ul {
+  margin: .5rem 0 0;
+  padding-left: 1.2rem;
+}
+.admin-airbnb-last-error {
+  color: #a23e27;
+}
+.admin-airbnb-unified-bookings {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.admin-airbnb-unified-heading {
+  align-items: flex-start;
+}
+.admin-airbnb-unified-heading p {
+  margin-top: .25rem;
+}
+.admin-airbnb-unified-list {
+  display: grid;
+}
+.admin-airbnb-unified-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: .85rem 0;
+  border-top: 1px solid var(--line, #e7e7e7);
+}
+.admin-airbnb-unified-list article > div {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+}
+.admin-airbnb-unified-list article span {
+  color: var(--muted, #70756d);
+  font-size: .88rem;
+}
+.admin-airbnb-source {
+  width: fit-content;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  background: #eef3ec;
+}
+.admin-airbnb-source.airbnb {
+  background: #fff1e1;
+}
+@media (max-width: 700px) {
+  .admin-airbnb-integrations-toolbar,
+  .admin-airbnb-property-heading,
+  .admin-airbnb-unified-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .admin-airbnb-property-actions .inline-check {
+    margin-left: 0;
+  }
+  .admin-airbnb-unified-list article {
+    grid-template-columns: 1fr;
+    gap: .6rem;
+  }
+}
 .admin-airbnb-day-empty {
   margin: 0;
 }

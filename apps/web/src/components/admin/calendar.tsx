@@ -750,8 +750,9 @@ export function AdminCalendar() {
                 type="text"
                 value={airbnbUrl}
                 onChange={(event) => setAirbnbUrl(event.target.value)}
-                placeholder="https://www.airbnb.com/calendar/ical/...ics?t=..."
+                placeholder="https://www.airbnb.ae/calendar/ical/t/your-token.ics"
               />
+              <small className="page-subtitle">Both Airbnb export formats are accepted: /calendar/ical/123.ics?t=… and /calendar/ical/t/your-token.ics.</small>
             </label>
             <label>
               Airbnb listing link or official embed HTML (show reviews by enabling them in Airbnb’s embed options)
